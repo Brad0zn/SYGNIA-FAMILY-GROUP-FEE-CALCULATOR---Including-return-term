@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sygnia Family Group Fee Calculator</title>
+  <style>
+    :root{
+      --navy:#12284e; --navy-700:#0e2142; --blue:#1f3b82;
+      --bg:#f5f7fb; --card:#ffffff; --muted:#6b7280; --border:#e6e8ef;
+
+      --good-bg:#e8f5ee; --good-border:#b7e4c7; --good-text:#166534;
+      --bad-bg:#fdecea;  --bad-border:#f5c6c6; --bad-text:#b42318;
+      --diff-bg:#eef2ff; --diff-border:#c7d2fe; --diff-text:#1e3a8a;
+
+      --barA:#7ad3ea; /* light aqua */
+      --barB:#99a7d1; /* light lavender */
+      --lineDiff:#11213f;
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;background:var(--bg);color:#111827;font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial}
+    .wrap{max-width:1200px;margin:28px auto;padding:0 16px}
+    .panel{background:var(--card);border:1px solid var(--border);border-radius:12px;box-shadow:0 1px 1px rgba(0,0,0,.03)}
+    .panel-head{background:var(--navy);color:#fff;border-radius:12px 12px 0 0;padding:12px 16px;font-weight:600;letter-spacing:.3px;display:flex;align-items:center;justify-content:space-between}
+    .panel-body{padding:16px}
+    .grid{display:grid;gap:12px}
+    @media(min-width:980px){.grid{grid-template-columns:1fr 1fr}}
+    label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+    .field{position:relative}
+    .unit{position:absolute;right:10px;top:35px;color:var(--muted);font-size:12px}
+    input[type="number"], input[type="text"], select{width:100%;padding:12px;border:1px solid var(--border);border-radius:8px;background:#fff;font-size:14px}
+    .input-affix{display:flex;align-items:center;gap:6px}
+    .input-affix .prefix{color:var(--muted);font-size:14px;flex:0 0 auto}
+    .input-affix input{flex:1 1 auto}
+    .kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+    @media(min-width:980px){.kpis{grid-template-columns:repeat(5,1fr)}}
+    .tile{background:#fff;border:1px solid var(--border);border-radius:10px;padding:12px;min-height:74px}
+    .tile .t{font-size:12px;color:var(--muted)} .tile .v{font-weight:700}
+    .tile.good{background:var(--good-bg);border-color:var(--good-border);color:var(--good-text)}
+    .tile.bad{background:var(--bad-bg);border-color:var(--bad-border);color:var(--bad-text)}
+    .tile.diff{background:var(--diff-bg);border-color:var(--diff-border);color:var(--diff-text)}
+    .tile.good .t,.tile.bad .t,.tile.diff .t{color:inherit;opacity:.9}
+    table{width:100%;border-collapse:collapse;border:1px solid var(--border)}
+    thead{background:var(--navy);color:#fff}
+    th, td{padding:10px 12px;border-bottom:1px solid var(--border);font-size:13px;vertical-align:top}
+    th{text-align:left;font-weight:600}
+    tbody tr:nth-child(even){background:#f9fafb}
+    .btn{font-size:12px;padding:7px 10px;border-radius:6px;border:1px solid #2a3b60;background:#1f3b82;color:#fff;cursor:pointer}
+    .btn.secondary{background:#fff;color:#1f3b82}
+    .btn.danger{background:#b42318;border-color:#b42318}
+    .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+    .helper{font-size:12px;color:var(--muted);margin-top:6px}
+    .muted{color:var(--muted)}
+    .pill{display:inline-block;padding:2px 8px;border-radius:999px;background:#eef2ff;color:#1e3a8a;font-size:12px;border:1px solid #c7d2fe}
+    .two-col{display:grid;gap:12px}
+    @media(min-width:980px){.two-col{grid-template-columns:1.2fr .8fr}}
+    .chart-wrap{ width:100%; height:300px; }
+    .chart-wrap canvas{ width:100% !important; height:100% !important; display:block; }
+
+    .avoid-break{ break-inside: avoid; page-break-inside: avoid; }
+    .break-before{ break-before: page; page-break-before: always; }
+
+    @media print {
+      #dlPdf, #addMemberBtn { display:none !important; }
+      .no-print { display:none !important; }
+      @page { size: A4; margin: 10mm; }
+      html,body{ font-size: 12px; }
+      .wrap{max-width:100%;margin:0;padding:0}
+      .panel-head{padding:6px 8px}
+      .panel-body{padding:8px}
+      .grid{grid-template-columns:1fr 1fr !important; gap:8px}
+      .kpis{grid-template-columns:repeat(5,1fr); gap:8px}
+      .tile{padding:8px;min-height:auto}
+      input, select{padding:6px;font-size:12px}
+      label{font-size:11px}
+      .chart-wrap{height:220px}
+      *{ -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
+</head>
+<body>
+  <div class="wrap">
+    <!-- INPUTS -->
+    <section class="panel avoid-break">
+      <div class="panel-head">
+        <span>SYGNIA FAMILY GROUP FEE CALCULATOR</span>
+        <div class="row">
+          <button id="dlPdf" class="btn">Download PDF</button>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="two-col">
+          <div>
+            <div class="grid">
+              <div class="field">
+                <label>Currency</label>
+                <select id="currency">
+                  <option value="ZAR" selected>South African Rand (ZAR)</option>
+                  <option value="USD">US Dollar (USD)</option>
+                  <option value="EUR">Euro (EUR)</option>
+                  <option value="GBP">British Pound (GBP)</option>
+                  <option value="AED">UAE Dirham (AED)</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label>VAT on admin fee (optional)</label>
+                <input type="number" id="vat" value="0" step="0.5" min="0" max="30">
+                <span class="unit">%</span>
+                <div class="helper">Leave at 0% if you want admin fees shown excluding VAT.</div>
+              </div>
+            </div>
+
+            <div style="margin-top:14px" class="panel" aria-label="Family rules" >
+              <div class="panel-head"><span>FAMILY GROUP RULES (SUMMARY)</span></div>
+              <div class="panel-body">
+                <ul style="margin:0;padding-left:18px">
+                  <li>Consolidated administration fee structure for members of the same Family Group.</li>
+                  <li>No minimum investment required to join; benefits depend on the Family Group’s total investment tier.</li>
+                  <li>Up to <b>10</b> Family Members can be added (Principal Investor + 9).</li>
+                  <li>Up to <b>two generations</b> may be included.</li>
+                  <li>Principal Investor may link spouse/life partner, children, parents/parents-in-law, trust and company.</li>
+                </ul>
+                <div class="helper">You can edit member rows below. This calculator models the admin fee tiers you provided and shows the estimated saving from fee consolidation.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel" aria-label="Admin fee tiers">
+            <div class="panel-head"><span>ADMIN FEE TIERS (ANNUAL)</span></div>
+            <div class="panel-body">
+              <div class="helper" style="margin-top:0">Applied marginally by asset tier:</div>
+              <div style="overflow:auto;margin-top:8px">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Asset Value (Tier)</th>
+                      <th>Sygnia Funds</th>
+                      <th>Sygnia ETFs</th>
+                      <th>Other Funds</th>
+                      <th>Other ETFs</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>First <span class="pill">R 2,000,000</span></td>
+                      <td>0.35%</td><td>0.35%</td><td>0.40%</td><td>0.40%</td>
+                    </tr>
+                    <tr>
+                      <td>R 2,000,000 to <span class="pill">R 10,000,000</span></td>
+                      <td>0.15%</td><td>0.15%</td><td>0.20%</td><td>0.20%</td>
+                    </tr>
+                    <tr>
+                      <td>Over <span class="pill">R 10,000,000</span></td>
+                      <td>0.00%</td><td>0.00%</td><td>0.20%</td><td>0.20%</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="helper">Assumption: Family consolidation is modelled by using the family’s <b>total assets</b> to determine each holding type’s blended “family rate” (using the tier table). Each member then pays that blended family rate for their selected holding type.</div>
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-top:14px" class="panel">
+          <div class="panel-head">
+            <span>FAMILY MEMBERS (UP TO 10)</span>
+            <div class="row">
+              <button id="addMemberBtn" class="btn">Add Member</button>
+              <span class="muted" style="font-size:12px">Tip: leave name blank if you only want totals.</span>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="row" style="margin-bottom:10px">
+              <div class="field" style="min-width:180px;max-width:220px">
+                <label>Term</label>
+                <input type="number" id="termYears" value="10" step="1" min="1" max="60">
+                <span class="unit">Years</span>
+              </div>
+              <div class="helper" style="margin-top:22px">Used to estimate the <b>total fee saving over the full term</b>, assuming each member’s assets grow at their selected annual return.</div>
+            </div>
+            <div style="overflow:auto">
+              <table id="memberTable">
+                <thead>
+                  <tr>
+                    <th style="width:22%">Member</th>
+                    <th style="width:22%">Holding Type</th>
+                    <th style="width:16%">Assets</th>
+                    <th style="width:12%">Annual Return</th>
+                    <th style="width:12%">Eff. Rate Alone</th>
+                    <th style="width:16%">Fee Alone</th>
+                    <th class="no-print" style="width:10%"> </th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <div class="helper">“Eff. Rate Alone” is the blended admin rate on that member’s assets for the selected holding type (using the tiers above).</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RESULTS -->
+    <section class="panel avoid-break" style="margin-top:14px">
+      <div class="panel-head"><span>RESULTS</span></div>
+      <div class="panel-body">
+        <div class="kpis">
+          <div class="tile"><div class="t">Total Family Assets</div><div class="v" id="kTotalAssets">—</div></div>
+          <div class="tile bad"><div class="t">Fee Alone (Total)</div><div class="v" id="kFeeAlone">—</div></div>
+          <div class="tile good"><div class="t">Fee in Family (Total)</div><div class="v" id="kFeeFamily">—</div></div>
+          <div class="tile diff"><div class="t">Saving (Amount)</div><div class="v" id="kSavingAmt">—</div></div>
+          <div class="tile"><div class="t">Saving (%)</div><div class="v" id="kSavingPct">—</div></div>
+        </div>
+        <div class="helper" id="vatNote" style="margin-top:8px"></div>
+      <div class="panel" style="margin-top:12px;border-style:dashed" aria-label="Term results">
+        <div class="panel-body" style="padding:12px">
+          <div class="row" style="justify-content:space-between">
+            <div class="muted" style="font-size:12px">Projection: total fee impact over <b id="kTermYears">—</b> years (compounded annually).</div>
+          </div>
+          <div class="kpis" style="margin-top:10px;grid-template-columns:repeat(3,1fr)">
+            <div class="tile bad"><div class="t">Fees Alone (Term Total)</div><div class="v" id="kFeeAloneTerm">—</div></div>
+            <div class="tile good"><div class="t">Fees in Family (Term Total)</div><div class="v" id="kFeeFamilyTerm">—</div></div>
+            <div class="tile diff"><div class="t">Saving (Term Total)</div><div class="v" id="kSavingTerm">—</div></div>
+          </div>
+          <div class="helper" style="margin-top:8px">Assumes returns are applied to each member’s assets once per year, and admin fees are calculated on that year’s asset values.</div>
+        </div>
+      </div>
+      </div>
+    </section>
+
+    <!-- CHART -->
+    <section class="panel avoid-break" style="margin-top:14px">
+      <div class="panel-head"><span>CHART — Total Fees & Saving</span></div>
+      <div class="panel-body">
+        <div class="chart-wrap"><canvas id="feeChart"></canvas></div>
+        <div class="helper" style="margin-top:8px">This chart compares total “fee alone” vs “fee in family”, and highlights the estimated saving.</div>
+      </div>
+    </section>
+
+    <!-- BREAKDOWNS -->
+    <section class="panel break-before" style="margin-top:14px">
+      <div class="panel-head"><span>BREAKDOWN BY HOLDING TYPE</span></div>
+      <div class="panel-body">
+        <div style="overflow:auto">
+          <table id="typeTable">
+            <thead>
+              <tr>
+                <th>Holding Type</th>
+                <th>Holdings</th>
+                <th>Eff. Rate Alone</th>
+                <th>Fee Alone</th>
+                <th>Family Eff. Rate</th>
+                <th>Fee in Family</th>
+                <th>Saving</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="helper">“Family Eff. Rate” is the blended rate on the <i>family’s total holdings</i> for that holding type.</div>
+      </div>
+    </section>
+
+    <section class="panel avoid-break" style="margin-top:14px">
+      <div class="panel-head"><span>MEMBER SAVING DETAILS</span></div>
+      <div class="panel-body">
+        <div style="overflow:auto">
+          <table id="memberDetailTable">
+            <thead>
+              <tr>
+                <th>Member</th>
+                <th>Holding Type</th>
+                <th>Assets</th>
+                <th>Fee Alone</th>
+                <th>Fee in Family</th>
+                <th>Saving</th>
+                <th>Saving (%)</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="helper">Member “Fee in Family” is estimated by allocating the family fee for that holding type proportionally across members in that type.</div>
+        <div class="helper" style="margin-top:10px"><b>Disclaimer:</b> This is a modelling tool for illustration only. Actual fees can differ based on Sygnia’s latest fee schedule, product rules, VAT treatment, and any additional platform/fund/administration/advice fees.</div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const el = (id)=> document.getElementById(id);
+
+    function currencySymbol(code){
+      const map = { ZAR:'R', USD:'$', EUR:'€', GBP:'£', AED:'AED' };
+      return map[code] || code;
+    }
+
+    function fmtMoney(n, code){
+      const v = isFinite(n)?n:0;
+      try{
+        return new Intl.NumberFormat('en-ZA',{style:'currency',currency:code,minimumFractionDigits:2,maximumFractionDigits:2}).format(v);
+      }catch(e){
+        return currencySymbol(code) + ' ' + (Math.round(v*100)/100).toFixed(2);
+      }
+    }
+
+    function fmtPct(n, dp=2){
+      const v = isFinite(n)?n:0;
+      return (v*100).toFixed(dp) + '%';
+    }
+
+    const TYPES = [
+      {key:'SYF', label:'Sygnia Funds', rates:[0.0035, 0.0015, 0.0000]},
+      {key:'SYE', label:'Sygnia ETFs',  rates:[0.0035, 0.0015, 0.0000]},
+      {key:'OTF', label:'Other Funds',  rates:[0.0040, 0.0020, 0.0020]},
+      {key:'OTE', label:'Other ETFs',   rates:[0.0040, 0.0020, 0.0020]},
+    ];
+
+    const TIER1 = 2_000_000;
+    const TIER2 = 10_000_000;
+
+    function marginalFee(amount, rates){
+      const a = Math.max(amount||0, 0);
+      const r1 = rates[0], r2 = rates[1], r3 = rates[2];
+      const part1 = Math.min(a, TIER1);
+      const part2 = Math.max(Math.min(a, TIER2) - TIER1, 0);
+      const part3 = Math.max(a - TIER2, 0);
+      return part1*r1 + part2*r2 + part3*r3;
+    }
+
+    function blendedRate(amount, fee){
+      const a = Math.max(amount||0,0);
+      return a > 0 ? (fee / a) : 0;
+    }
+
+    function memberRowTemplate(idx){
+      const tr = document.createElement('tr');
+      tr.dataset.idx = idx;
+      tr.innerHTML = `
+        <td><input type="text" placeholder="e.g. Member ${idx+1}" class="mName" /></td>
+        <td>
+          <select class="mType">
+            ${TYPES.map(t=>`<option value="${t.key}">${t.label}</option>`).join('')}
+          </select>
+        </td>
+        <td>
+          <div class="input-affix">
+            <span class="prefix mCur">${currencySymbol(el('currency').value)}</span>
+            <input type="number" class="mAssets" value="0" step="1000" min="0" />
+          </div>
+        </td>
+        <td>
+          <div class="input-affix">
+            <span class="prefix" style="color:var(--muted)">%</span>
+            <input type="number" class="mReturn" value="10" step="0.5" min="-50" max="50" />
+          </div>
+        </td>
+        <td class="mEff">—</td>
+        <td class="mFee">—</td>
+        <td class="no-print"><button class="btn danger mDel">Remove</button></td>
+      `;
+      return tr;
+    }
+
+    function getMembers(){
+      const rows = [...document.querySelectorAll('#memberTable tbody tr')];
+      return rows.map(r=>{
+        const name = r.querySelector('.mName')?.value?.trim() || `Member ${parseInt(r.dataset.idx)+1}`;
+        const type = r.querySelector('.mType')?.value || 'SYF';
+        const assets = Math.max(parseFloat(r.querySelector('.mAssets')?.value)||0, 0);
+        const annReturn = (parseFloat(r.querySelector('.mReturn')?.value)||0)/100;
+        return {name, type, assets, annReturn};
+      }).filter(m=> m.assets>0 || m.name); // keep even if 0 assets, for display
+    }
+
+    function setMemberSummary(){
+      const code = el('currency').value;
+      const rows = [...document.querySelectorAll('#memberTable tbody tr')];
+      rows.forEach(r=>{
+        r.querySelectorAll('.mCur').forEach(s=> s.textContent = currencySymbol(code));
+        const type = r.querySelector('.mType')?.value || 'SYF';
+        const assets = Math.max(parseFloat(r.querySelector('.mAssets')?.value)||0, 0);
+        const rates = TYPES.find(t=>t.key===type)?.rates || TYPES[0].rates;
+        const fee = marginalFee(assets, rates);
+        const eff = blendedRate(assets, fee);
+        r.querySelector('.mEff').textContent = assets>0 ? fmtPct(eff, 2) : '—';
+        r.querySelector('.mFee').textContent = assets>0 ? fmtMoney(applyVAT(fee), code) : '—';
+      });
+    }
+
+    function applyVAT(amount){
+      const vatPct = Math.max(parseFloat(el('vat').value)||0, 0)/100;
+      return amount * (1 + vatPct);
+    }
+
+    let chart = null;
+
+    function recalc(){
+      const code = el('currency').value;
+      const vatPct = Math.max(parseFloat(el('vat').value)||0, 0);
+      el('vatNote').textContent = vatPct>0 ? `Includes VAT at ${vatPct.toFixed(1)}% on the admin fee.` : `Admin fees shown excluding VAT.`;
+
+      setMemberSummary();
+
+      const members = getMembers().filter(m=> m.assets>0); // for calculations, ignore zero assets
+      const totalsByType = Object.fromEntries(TYPES.map(t=> [t.key, 0]));
+      members.forEach(m=> totalsByType[m.type] += m.assets);
+
+      // Family effective rate per type (calculated on TOTAL family assets, per the tier table)
+      const totalFamilyAssets = TYPES.reduce((s,t)=> s + (totalsByType[t.key]||0), 0);
+
+      const familyFeeByType = {};
+      const familyEffByType = {};
+      TYPES.forEach(t=>{
+        const feeOnTotal = marginalFee(totalFamilyAssets, t.rates);
+        familyFeeByType[t.key] = feeOnTotal;
+        familyEffByType[t.key] = blendedRate(totalFamilyAssets, feeOnTotal);
+      });
+
+      // Member fee alone (their own marginal fee) and family fee (apply the family's effective rate for that type)
+      const memberCalc = members.map(m=>{
+        const rates = TYPES.find(t=>t.key===m.type)?.rates || TYPES[0].rates;
+        const feeAlone = marginalFee(m.assets, rates);
+        const effFamily = familyEffByType[m.type] || 0;
+        const feeFamily = m.assets * effFamily;
+        const saving = feeAlone - feeFamily;
+        const savingPct = feeAlone>0 ? saving/feeAlone : 0;
+        return {...m, feeAlone, feeFamily, saving, savingPct};
+      });
+
+      // Totals
+      const totalAssets = Object.values(totalsByType).reduce((a,b)=>a+b,0);
+      const totalFeeAlone = memberCalc.reduce((a,b)=>a+b.feeAlone,0);
+      const totalFeeFamily = memberCalc.reduce((a,b)=>a+b.feeFamily,0);
+      const totalSaving = totalFeeAlone - totalFeeFamily;
+
+      // TERM PROJECTION (compounded annually)
+      const termYears = Math.min(Math.max(parseInt(el('termYears')?.value || '1', 10) || 1, 1), 60);
+      el('kTermYears').textContent = termYears;
+
+      // Use only members with assets for projection
+      const projMembers = members.map(m=>({
+        name: m.name,
+        type: m.type,
+        annReturn: isFinite(m.annReturn)?m.annReturn:0,
+        assets: m.assets
+      }));
+
+      let feeAloneTerm = 0;
+      let feeFamilyTerm = 0;
+
+      for(let yr=1; yr<=termYears; yr++){
+        // Calculate fees for this year based on current year assets
+        const totalsByTypeY = Object.fromEntries(TYPES.map(t=> [t.key, 0]));
+        projMembers.forEach(pm=> { totalsByTypeY[pm.type] += pm.assets; });
+        const totalFamilyAssetsY = TYPES.reduce((s,t)=> s + (totalsByTypeY[t.key]||0), 0);
+
+        const familyEffByTypeY = {};
+        TYPES.forEach(t=>{
+          const feeOnTotalY = marginalFee(totalFamilyAssetsY, t.rates);
+          familyEffByTypeY[t.key] = blendedRate(totalFamilyAssetsY, feeOnTotalY);
+        });
+
+        // Member fees this year
+        projMembers.forEach(pm=>{
+          const rates = TYPES.find(t=>t.key===pm.type)?.rates || TYPES[0].rates;
+          const feeA = marginalFee(pm.assets, rates);
+          const feeF = pm.assets * (familyEffByTypeY[pm.type] || 0);
+          feeAloneTerm += feeA;
+          feeFamilyTerm += feeF;
+        });
+
+        // Grow assets for next year
+        projMembers.forEach(pm=>{
+          const g = 1 + pm.annReturn;
+          pm.assets = pm.assets * (isFinite(g)?g:1);
+        });
+      }
+
+      const savingTerm = feeAloneTerm - feeFamilyTerm;
+
+      const totalSavingPct = totalFeeAlone>0 ? totalSaving/totalFeeAlone : 0;
+
+      el('kTotalAssets').textContent = fmtMoney(totalAssets, code);
+      el('kFeeAlone').textContent = fmtMoney(applyVAT(totalFeeAlone), code);
+      el('kFeeFamily').textContent = fmtMoney(applyVAT(totalFeeFamily), code);
+      el('kSavingAmt').textContent = fmtMoney(applyVAT(totalSaving), code);
+      el('kSavingPct').textContent = (totalSavingPct*100).toFixed(2) + '%';
+
+      el('kFeeAloneTerm').textContent = fmtMoney(applyVAT(feeAloneTerm), code);
+      el('kFeeFamilyTerm').textContent = fmtMoney(applyVAT(feeFamilyTerm), code);
+      el('kSavingTerm').textContent = fmtMoney(applyVAT(savingTerm), code);
+
+      // Type breakdown table
+      const tBody = document.querySelector('#typeTable tbody');
+      tBody.innerHTML = '';
+      TYPES.forEach(t=>{
+        const holdings = totalsByType[t.key];
+        const effFam = familyEffByType[t.key] || 0;
+        const feeFam = holdings * effFam;
+
+        // "Fee alone" for the type is sum of member-alone fees within that type
+        const typeMembers = memberCalc.filter(m=>m.type===t.key);
+        const feeAloneType = typeMembers.reduce((a,b)=>a+b.feeAlone,0);
+        const effAloneType = blendedRate(holdings, feeAloneType);
+        const savingType = feeAloneType - feeFam;
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${t.label}</td>
+          <td>${fmtMoney(holdings, code)}</td>
+          <td>${holdings>0 ? fmtPct(effAloneType, 2) : '—'}</td>
+          <td>${holdings>0 ? fmtMoney(applyVAT(feeAloneType), code) : '—'}</td>
+          <td>${holdings>0 ? fmtPct(effFam, 2) : '—'}</td>
+          <td>${holdings>0 ? fmtMoney(applyVAT(feeFam), code) : '—'}</td>
+          <td>${holdings>0 ? fmtMoney(applyVAT(savingType), code) : '—'}</td>
+        `;
+        tBody.appendChild(tr);
+      });
+
+      // Member detail table
+      const mBody = document.querySelector('#memberDetailTable tbody');
+      mBody.innerHTML = '';
+      memberCalc.sort((a,b)=> b.saving - a.saving).forEach(m=>{
+        const typeLabel = TYPES.find(t=>t.key===m.type)?.label || m.type;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${escapeHtml(m.name)}</td>
+          <td>${typeLabel}</td>
+          <td>${fmtMoney(m.assets, code)}</td>
+          <td>${fmtMoney(applyVAT(m.feeAlone), code)}</td>
+          <td>${fmtMoney(applyVAT(m.feeFamily), code)}</td>
+          <td>${fmtMoney(applyVAT(m.saving), code)}</td>
+          <td>${(m.savingPct*100).toFixed(2)}%</td>
+        `;
+        mBody.appendChild(tr);
+      });
+
+      // Chart
+      if (typeof Chart !== 'undefined'){
+        const ctx = document.getElementById('feeChart').getContext('2d');
+        const feeA = applyVAT(totalFeeAlone);
+        const feeF = applyVAT(totalFeeFamily);
+        const sav  = applyVAT(totalSaving);
+
+        if (chart) try{ chart.destroy(); }catch(e){}
+        chart = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels: ['Total'],
+            datasets: [
+              { label: 'Fee Alone', data: [feeA], backgroundColor: getCss('--barB') },
+              { label: 'Fee in Family', data: [feeF], backgroundColor: getCss('--barA') },
+              { label: 'Saving', data: [sav], type:'line', borderColor: getCss('--lineDiff'), borderWidth: 2, pointRadius: 3, tension: .25, fill: false, yAxisID: 'y' }
+            ]
+          },
+          options: {
+            responsive:true, maintainAspectRatio:false,
+            scales: {
+              y: {
+                title: { display:true, text: 'Amount' },
+                ticks: { callback: (v)=> new Intl.NumberFormat('en-ZA',{style:'currency',currency:code,maximumFractionDigits:0}).format(v) }
+              }
+            },
+            plugins:{ legend:{ position:'right' } }
+          }
+        });
+      }
+    }
+
+    function getCss(varName){
+      return getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
+    }
+
+    function escapeHtml(str){
+      return (str||'').replace(/[&<>"']/g, (m)=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    function addMember(initial={}){
+      const tbody = document.querySelector('#memberTable tbody');
+      const idx = tbody.children.length;
+      if (idx >= 10) return;
+      const tr = memberRowTemplate(idx);
+      tbody.appendChild(tr);
+
+      // Set initial values
+      tr.querySelector('.mName').value = initial.name || '';
+      tr.querySelector('.mType').value = initial.type || 'SYF';
+      tr.querySelector('.mAssets').value = (initial.assets ?? 0);
+      tr.querySelector('.mReturn').value = (initial.annReturnPct ?? 10);
+
+      // Listeners
+      tr.querySelectorAll('input, select').forEach(i=> i.addEventListener('input', recalc));
+      tr.querySelector('.mDel').addEventListener('click', ()=>{
+        tr.remove();
+        // re-index
+        [...document.querySelectorAll('#memberTable tbody tr')].forEach((row, i)=> row.dataset.idx = i);
+        recalc();
+      });
+      recalc();
+    }
+
+    window.addEventListener('DOMContentLoaded', ()=>{
+      document.getElementById('dlPdf')?.addEventListener('click', ()=> window.print());
+      document.getElementById('addMemberBtn')?.addEventListener('click', ()=>{
+        addMember({assets:0});
+      });
+      document.querySelectorAll('#currency, #vat, #termYears').forEach(i=> i.addEventListener('input', recalc));
+
+      // Default: 3 members for convenience
+      addMember({name:'Principal Investor', type:'SYF', assets:0, annReturnPct:10});
+      addMember({name:'Member 2', type:'OTF', assets:0, annReturnPct:10});
+      addMember({name:'Member 3', type:'SYF', assets:0, annReturnPct:10});
+
+      // Wait for Chart.js
+      const ready = setInterval(()=>{ if (window.Chart){ clearInterval(ready); recalc(); } }, 30);
+    });
+  </script>
+</body>
+</html>
